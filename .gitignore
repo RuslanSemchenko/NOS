@@ -1,0 +1,4 @@
+/.cache/
+/build/
+/build-ci-check/
+/build-fuzz/

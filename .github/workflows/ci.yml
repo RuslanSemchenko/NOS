@@ -1,0 +1,206 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"   # weekly longer fuzz run
+
+env:
+  CMAKE_GENERATOR: Ninja
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Primary: Clang 23 + strict C++23 (extensions off, -Werror)
+  # ---------------------------------------------------------------------------
+  clang23:
+    name: clang-23 / ${{ matrix.build_type }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 23 + Ninja
+        run: |
+          set -euo pipefail
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          codename=$(lsb_release -cs)
+          echo "deb http://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y clang-23 lld-23 ninja-build
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_C_COMPILER=clang-23 \
+            -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DCMAKE_CXX_STANDARD=23 \
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DCMAKE_CXX_EXTENSIONS=OFF \
+            -DNOS_BUILD_BENCH=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --timeout 300
+
+      - name: CLI smoke
+        run: |
+          echo -n 'nos-ci' | ./build/nos hash
+          ./build/nos rand 16
+          export NOS_PASSWORD='ci-test-password-not-secret'
+          echo 'payload' > /tmp/nos-in.txt
+          ./build/nos enc /tmp/nos-in.txt /tmp/nos-out.nosf
+          ./build/nos dec /tmp/nos-out.nosf /tmp/nos-out.txt
+          diff -q /tmp/nos-in.txt /tmp/nos-out.txt
+
+  # ---------------------------------------------------------------------------
+  # Portability: GCC + macOS + Windows (C++23, no extensions)
+  # ---------------------------------------------------------------------------
+  portability:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc-13 / ubuntu, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
+          - { name: clang-18 / ubuntu, os: ubuntu-24.04, cc: clang-18, cxx: clang++-18 }
+          - { name: apple-clang / macos, os: macos-14, cc: "", cxx: "" }
+          - { name: msvc / windows, os: windows-2022, cc: "", cxx: "" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.cxx }}" ]; then
+            export CC=${{ matrix.cc }} CXX=${{ matrix.cxx }}
+          fi
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=23 \
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DCMAKE_CXX_EXTENSIONS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 300
+
+  # ---------------------------------------------------------------------------
+  # ASan + UBSan (Clang 23)
+  # ---------------------------------------------------------------------------
+  sanitizers:
+    name: clang-23 ASan+UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 23 + Ninja
+        run: |
+          set -euo pipefail
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          codename=$(lsb_release -cs)
+          echo "deb http://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y clang-23 lld-23 ninja-build
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_C_COMPILER=clang-23 \
+            -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_EXTENSIONS=OFF \
+            -DNOS_SANITIZE=ON \
+            -DNOS_BUILD_BENCH=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build --output-on-failure --timeout 600
+
+  # ---------------------------------------------------------------------------
+  # libFuzzer (Clang 23)
+  # ---------------------------------------------------------------------------
+  fuzz:
+    name: clang-23 libFuzzer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 23 + Ninja
+        run: |
+          set -euo pipefail
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          codename=$(lsb_release -cs)
+          echo "deb http://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y clang-23 lld-23 ninja-build
+
+      - name: Configure fuzzers
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_C_COMPILER=clang-23 \
+            -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_EXTENSIONS=OFF \
+            -DNOS_BUILD_FUZZ=ON \
+            -DNOS_BUILD_TESTS=OFF \
+            -DNOS_BUILD_TOOLS=OFF \
+            -DNOS_BUILD_BENCH=OFF
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Fuzz (60s / target; 10 min on schedule)
+        run: |
+          set -euo pipefail
+          T=60
+          if [ "${{ github.event_name }}" = "schedule" ]; then T=600; fi
+          for t in fuzz_open fuzz_permutation fuzz_verify fuzz_parse; do
+            name=${t#fuzz_}
+            mkdir -p "corpus/${name}"
+            echo "==> ${t} (${T}s)"
+            "./build/${t}" -max_total_time="${T}" -max_len=2048 -artifact_prefix=crash- "corpus/${name}"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-corpus
+          path: corpus
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: crash-*
+          if-no-files-found: ignore
