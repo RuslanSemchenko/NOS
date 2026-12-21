@@ -113,7 +113,7 @@ static void test_drbg() {
     for (auto x : big) ones += std::popcount(unsigned(x));
     CHECK(std::fabs(double(ones) / (total * 8.0) - 0.5) < 0.001);
     unsigned hist[7] = {};
-    for (int i = 0; i < 70000; ++i) { auto v = d.uniform(7); CHECK(v < 7); ++hist[v]; }
+    for (int i = 0; i < 70000; ++i) { auto v = d.uniform(7); CHECK(v < 7); if (v < 7) ++hist[v]; }
     for (auto h : hist) CHECK(h > 9500 && h < 10500);
     CHECK(d.uniform(0) == 0 && d.uniform(1) == 0);
 }
@@ -268,8 +268,10 @@ static void test_sig() {
     a.sign(as_bytes("one")); a.sign(as_bytes("two"));
     auto b = sig::Signer::import_state(a.export_state());
     CHECK(b && b->remaining() == 6 && b->public_key() == pk);
-    const Bytes s3 = b->sign(as_bytes("three"));
-    CHECK(sig::verify(pk, as_bytes("three"), s3) && load32(s3.data()) == 2);
+    if (b) {
+        const Bytes s3 = b->sign(as_bytes("three"));
+        CHECK(sig::verify(pk, as_bytes("three"), s3) && load32(s3.data()) == 2);
+    }
     CHECK(!sig::Signer::import_state(Bytes(41)));
     auto st = a.export_state(); st[1] = 40; CHECK(!sig::Signer::import_state(st));
     // two different messages must never share a one-time key: signer indices are distinct

@@ -21,7 +21,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     auto ct = nos::seal(key, nonce, ad, body);           // round-trip invariant
     auto pt = nos::open(key, nonce, ad, ct);
-    if (!pt || pt->size() != body.size() || (body.size() && std::memcmp(pt->data(), body.data(), body.size())))
+    if (!pt || pt->size() != body.size() || (body.size() && std::memcmp(pt->data(), body.data(), body.size()) != 0))
         __builtin_trap();
     if (!ct.empty()) {                                   // any single-bit flip must be rejected
         ct[size % ct.size()] ^= 1;
