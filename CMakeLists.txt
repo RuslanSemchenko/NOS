@@ -20,15 +20,17 @@ endif()
 
 add_library(nos
   src/nos.cpp src/random.cpp src/encoding.cpp src/sponge.cpp src/hash.cpp src/drbg.cpp
-  src/pwhash.cpp src/stream.cpp src/file.cpp src/siv.cpp src/shamir.cpp src/ratchet.cpp src/sign.cpp)
+  src/pwhash.cpp src/stream.cpp src/file.cpp src/siv.cpp src/shamir.cpp src/ratchet.cpp src/sign.cpp src/q.cpp src/x.cpp)
 add_library(nos::nos ALIAS nos)
 target_include_directories(nos PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(nos PUBLIC cxx_std_23)
+if(WIN32)
+  target_link_libraries(nos PRIVATE bcrypt)
+endif()
 
 # Primary toolchain is Clang 23; keep warnings fatal everywhere we can.
 if(MSVC)
   target_compile_options(nos PRIVATE /W4 /WX /permissive- /Zc:__cplusplus)
-  target_link_libraries(nos PRIVATE bcrypt)
 else()
   target_compile_options(nos PRIVATE
     -Wall -Wextra -Wpedantic -Werror
@@ -50,6 +52,8 @@ if(NOS_BUILD_TOOLS)
   add_executable(nos_cli tools/nos_cli.cpp)
   set_target_properties(nos_cli PROPERTIES OUTPUT_NAME nos)
   target_link_libraries(nos_cli PRIVATE nos)
+  add_executable(nos_analysis tools/nos_analysis.cpp)
+  target_link_libraries(nos_analysis PRIVATE nos)
 endif()
 
 if(NOS_BUILD_BENCH)
@@ -59,7 +63,7 @@ endif()
 
 if(NOS_BUILD_TESTS)
   enable_testing()
-  foreach(t test_nos test_features)
+  foreach(t test_nos test_features test_q test_x)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE nos)
     add_test(NAME ${t} COMMAND ${t})
@@ -68,7 +72,7 @@ endif()
 
 if(NOS_BUILD_FUZZ)
   enable_testing()
-  foreach(t fuzz_open fuzz_permutation fuzz_verify fuzz_parse)
+  foreach(t fuzz_open fuzz_permutation fuzz_verify fuzz_parse fuzz_q fuzz_x)
     add_executable(${t} fuzz/${t}.cpp)
     target_link_libraries(${t} PRIVATE nos)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)

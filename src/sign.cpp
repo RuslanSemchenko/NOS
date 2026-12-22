@@ -131,6 +131,17 @@ std::optional<Signer> Signer::import_state(ByteView st) {
     return s;
 }
 
+Bytes Signer::sign_persisted(ByteView msg, const std::function<bool(ByteView)>& persist) {
+    if (idx_ >= (std::uint64_t{1} << height_)) throw std::runtime_error("nos::sig: signer exhausted");
+    ++idx_;                                    // burn the index before anything else
+    Bytes st = export_state();
+    const bool ok = persist(st);
+    wipe(st.data(), st.size());
+    if (!ok) throw std::runtime_error("nos::sig: state persist failed (index burned)");
+    --idx_;                                    // sign() re-advances to the persisted value
+    return sign(msg);
+}
+
 Bytes Signer::sign(ByteView msg) {
     if (idx_ >= (std::uint64_t{1} << height_)) throw std::runtime_error("nos::sig: signer exhausted");
     const std::uint32_t idx = static_cast<std::uint32_t>(idx_++);

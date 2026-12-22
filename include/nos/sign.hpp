@@ -3,6 +3,7 @@
 // under a Merkle tree, built only on NOS-Hash). Security rests on the hash alone.
 // STATE WARNING: never reuse or roll back signer state; an index must never sign twice.
 #include <cstdint>
+#include <functional>
 #include <optional>
 
 #include "nos/util.hpp"
@@ -24,6 +25,10 @@ public:
     ~Signer();
 
     Bytes sign(ByteView msg);               // throws std::runtime_error when exhausted
+    // Crash-safe signing: the advanced state is handed to `persist` FIRST; the signature
+    // is produced only if persist returns true. On failure the index stays burned
+    // (never reused) and std::runtime_error is thrown.
+    Bytes sign_persisted(ByteView msg, const std::function<bool(ByteView state)>& persist);
     Bytes public_key() const;
     Bytes export_state() const;             // 42 bytes; SECRET; persist BEFORE using a signature
     std::uint64_t remaining() const;

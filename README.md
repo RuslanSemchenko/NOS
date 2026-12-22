@@ -1,7 +1,7 @@
 # NOS
 
-**NOS** is an original cryptographic library in **pure C++23**. No third-party crypto,
-no ChaCha / AES / SHA / BLAKE / Curve25519 building blocks. Every primitive is built
+**NOS** is an original cryptographic library in **pure C++23**. No third-party crypto
+and no borrowed building blocks. Every primitive is built
 on one home-grown permutation, **NOS-P**, used in a sponge construction with domain
 separation.
 
@@ -388,11 +388,35 @@ than intended (signatures are hash-based; AEAD key is 256-bit).
 
 ---
 
+## NOS numbers and the NOS-512Q profile
+
+**NOS numbers** (`nos/nosnum.hpp`) have the form `z = x + y·ν` over Z/2^64. Here `ν` is a
+new unit on its own axis with `ν² = −5`. A pure NOS number `y·ν` (y ≠ 0) is neither
+positive, nor negative, nor zero. Multiplying by a NOS number with odd norm
+`x² + 5y²` is a bijection. NOS-PQ uses this as an extra lane-mixing layer: each round
+lane pairs `(i, i+4)` are treated as NOS numbers and multiplied by fixed constants.
+
+**NOS-512Q** (`nos/q.hpp`, namespace `nos::q`) is the quantum-margin profile:
+
+| Item | Value |
+|---|---|
+| Permutation | NOS-PQ = NOS-P round + NOS-number layer, 24 rounds |
+| Sponge | rate 16 B, capacity 384 bit |
+| Hash / MAC | 384-bit digest / 256-bit tag |
+| AEAD v4 | 256-bit key, 192-bit nonce (random is safe), 256-bit tag |
+
+Also new:
+- `pwhash2` (`$nos2$`): in every pass, half of the addressing is password-independent; all blocks are folded into the final hash.
+- `Signer::sign_persisted`: the state is saved before the signature is produced, so a crash can never reuse an index.
+- `nos_analysis [rounds] [samples]`: reduced-round avalanche/bias analysis of NOS-P and NOS-PQ.
+
+---
+
 ## What is intentionally missing
 
-- X25519 / Kyber / Dilithium / any lattice or elliptic KEM/signature from standards  
-- TLS / Noise protocol stacks  
-- Hardware AES-NI / SHA extensions (by design: original permutation only)  
+- Public-key KEM / key exchange (only NOS-native hash-based signatures are provided)  
+- Protocol stacks (transport handshakes)  
+- Hardware crypto extensions (by design: original permutation only)  
 - Stable wire format guarantees across major versions until review  
 
 ---
@@ -410,5 +434,16 @@ issues with working exploits against production users (there should be none yet)
 
 THIS SOFTWARE IS PROVIDED AS-IS FOR RESEARCH AND EDUCATION. THE AUTHORS ACCEPT
 NO LIABILITY FOR LOSS OF DATA, SECRETS, OR MONEY ARISING FROM ITS USE. IF YOU
-NEED REAL SECURITY, USE PEER-REVIEWED LIBRARIES (libsodium, BoringSSL, …) until
+NEED REAL SECURITY, USE PEER-REVIEWED LIBRARIES until
 NOS has independent analysis and a clear security track record.
+
+## NOS-X: P numbers, keyed layers, 4096-bit keys (`nos/x.hpp`)
+
+- **P numbers** `a + b·π + c·π²`, `π³ = π + 1` over Z/2^64. Invertible iff non-zero mod 2; used as a lane-triple mixing layer.
+- **KeyedPerm** — NOS-P rounds + NOS-number and P-number layers whose constants are derived from the key.
+- **LongKey (4096 bits)** + `seal_cascade` / `open_cascade`: inner NOS-512Q AEAD v4, outer keyed-permutation AEAD, three independent subkeys.
+- **QRatchet** — forward-secret symmetric ratchet (in-order, replay rejected).
+
+Key size note: every NOS primitive has a 512-bit state, so security is capped by the capacity
+(384 bits for NOS-512Q). A 4096-bit key is fully used but does **not** give 4096-bit security;
+256-bit keys already give ~2^128 against quantum (Grover) search.
