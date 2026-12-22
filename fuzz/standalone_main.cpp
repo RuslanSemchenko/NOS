@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
         }
         iters = v;
     }
-    std::mt19937_64 g(12345);
+    std::mt19937_64 g(12345); //-V1057
     for (long i = 0; i < iters; ++i) {
         std::vector<std::uint8_t> d(g() % 600);
         for (auto& x : d) x = std::uint8_t(g());

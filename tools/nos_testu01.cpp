@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     g_mode = std::strcmp(mode, "p") == 0 ? 0 : std::strcmp(mode, "xof") == 0 ? 2 : 1;
     if (argc > 3) g_rounds = std::atoi(argv[3]);
     nos::q::Sponge sp(0x5E);
-    g_sp = &sp;
+    g_sp = &sp; //-V506
     char name[64];
     std::snprintf(name, sizeof name, "NOS-%s r=%d", mode, g_rounds);
     unif01_Gen* gen = unif01_CreateExternGenBits(name, next32);

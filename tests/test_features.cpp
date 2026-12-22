@@ -28,7 +28,7 @@ static std::mt19937_64 g(0xFEA7);
 static Bytes rnd(std::size_t n) { Bytes b(n); for (auto& x : b) x = std::uint8_t(g()); return b; }
 static Key rkey() { Key k; for (auto& x : k) x = std::uint8_t(g()); return k; }
 static int popdiff(ByteView a, ByteView b) {
-    int d = 0; for (std::size_t i = 0; i < a.size(); ++i) d += std::popcount(unsigned(a[i] ^ b[i])); return d;
+    int d = 0; for (std::size_t i = 0; i < a.size(); ++i) d += std::popcount(unsigned(a[i] ^ b[i])); return d; //-V1026
 }
 
 static void test_encoding() {
@@ -90,7 +90,7 @@ static void test_mac_kdf() {
     // length-prefix framing distinguishes messages that share ambiguous concatenations
     CHECK(mac(k, as_bytes("abc")) != mac(k, Bytes{'a', 'b', 0, 'c'}));
     CHECK(kdf(k, "a", 32) != kdf(k, "b", 32));
-    CHECK(kdf(k, "a", 32) == kdf(k, "a", 32));
+    CHECK(kdf(k, "a", 32) == kdf(k, "a", 32)); //-V501
     const auto d1 = kdf(k, "ctx", 32), d2 = kdf(k, "ctx", 64);
     CHECK(!std::equal(d1.begin(), d1.end(), d2.begin()));   // length is bound into the derivation
     bool threw = false;
@@ -198,7 +198,7 @@ static void test_siv() {
         auto ad2 = ad; ad2.push_back(0); CHECK(!open_siv(k, ad2, c));
         auto k2 = k; k2[1] ^= 1; CHECK(!open_siv(k2, ad, c));
     }
-    CHECK(seal_siv(k, {}, rnd(10)) != seal_siv(k, {}, rnd(10)));
+    CHECK(seal_siv(k, {}, rnd(10)) != seal_siv(k, {}, rnd(10))); //-V501
     CHECK(!open_siv(k, {}, rnd(5)));
 }
 
@@ -282,7 +282,7 @@ static void test_sig() {
       std::printf("sig KAT pk = %s\n", to_hex(f.public_key()).c_str());
       CHECK(to_hex(f.public_key()) == KAT_SIG_PK); }
     // key generation with the OS RNG gives distinct keys
-    CHECK(sig::Signer::generate(2).public_key() != sig::Signer::generate(2).public_key());
+    CHECK(sig::Signer::generate(2).public_key() != sig::Signer::generate(2).public_key()); //-V501
 }
 
 int main() {

@@ -13,7 +13,7 @@ constexpr std::array<NosNum, 4> make_w() {
     std::uint64_t x = 0x4E4F532D4E554D31ull;  // "NOS-NUM1"
     for (auto& v : w) {
         v.x = detail::mix64(x) | 1ull;           // odd real part
-        v.y = detail::mix64(x) & ~1ull;          // even nu part => odd norm => invertible
+        v.y = detail::mix64(x) & ~1ull;          // even nu part => odd norm => invertible //-V537
     }
     return w;
 }

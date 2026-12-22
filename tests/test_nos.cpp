@@ -28,7 +28,7 @@ template <class A> static A arr(std::mt19937_64& g) {
 }
 static int popdiff(const Bytes& a, const Bytes& b) {
     int d = 0;
-    for (std::size_t i = 0; i < a.size(); ++i) d += std::popcount(static_cast<unsigned>(a[i] ^ b[i]));
+    for (std::size_t i = 0; i < a.size(); ++i) d += std::popcount(static_cast<unsigned>(a[i] ^ b[i])); //-V1026
     return d;
 }
 
@@ -135,16 +135,16 @@ static void test_keystream(std::mt19937_64& g) {
 static void test_determinism_and_random() {
     nos::Key k{}; nos::Nonce n{};
     const Bytes pt = {'N', 'O', 'S'};
-    CHECK(nos::seal(k, n, {}, pt) == nos::seal(k, n, {}, pt));
+    CHECK(nos::seal(k, n, {}, pt) == nos::seal(k, n, {}, pt)); //-V501
     n[0] = 1;
     CHECK(nos::seal(k, n, {}, pt) != nos::seal(k, nos::Nonce{}, {}, pt));
     nos::Key a = nos::random_key(), b = nos::random_key();
     CHECK(a != b);
-    CHECK(nos::random_nonce() != nos::random_nonce());
+    CHECK(nos::random_nonce() != nos::random_nonce()); //-V501
 
     // seal_auto: nonce || ct||tag, round-trip + distinct nonces
     const auto auto1 = nos::seal_auto(k, {}, pt);
-    const auto auto2 = nos::seal_auto(k, {}, pt);
+    const auto auto2 = nos::seal_auto(k, {}, pt); //-V656
     CHECK(auto1.size() == nos::kNonceSize + pt.size() + nos::kTagSize);
     CHECK(auto1 != auto2);  // random nonces
     auto back = nos::open_auto(k, {}, auto1);

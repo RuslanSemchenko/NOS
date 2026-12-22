@@ -12,7 +12,7 @@ void test_p() {
     const NosP pi{0, 1, 0};
     CHECK(pi * pi * pi == (NosP{1, 1, 0}));            // pi^3 = pi + 1
     const NosP a{0x1234567, 0xABCDEF, 99}, b{7, 0, 5};
-    CHECK(a * b == b * a);
+    CHECK(a * b == b * a); //-V584
     CHECK(a.invertible());
     CHECK(a * a.inverse() == (NosP{1, 0, 0}));
     const NosP c{2, 0, 1};                              // even 1-part, but non-zero mod 2

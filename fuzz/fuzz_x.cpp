@@ -19,7 +19,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (w.invertible() && !(w * w.inverse() == nos::NosNum{1, 0})) __builtin_trap();
     const nos::x::NosP a{rd(data, size, 2), rd(data, size, 3), rd(data, size, 4)};
     const nos::x::NosP b{rd(data, size, 5), rd(data, size, 6), rd(data, size, 7)};
-    if (!(a * b == b * a)) __builtin_trap();
+    if (!(a * b == b * a)) __builtin_trap(); //-V584
     if (a.invertible() && !(a * a.inverse() == nos::x::NosP{1, 0, 0})) __builtin_trap();
 
     if (size < nos::kKeySize) return 0;

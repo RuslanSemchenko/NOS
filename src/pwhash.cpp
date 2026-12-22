@@ -32,7 +32,7 @@ Digest pwhash(ByteView password, ByteView salt, PwParams p) {
             std::size_t j;
             if (pass == 0) {                       // password-independent addressing
                 std::uint64_t x = i;
-                j = static_cast<std::size_t>(detail::mix64(x) % i);
+                j = static_cast<std::size_t>(detail::mix64(x) % i); //-V609
             } else {                               // data-dependent addressing
                 j = static_cast<std::size_t>(prev[0] % n);
             }
@@ -129,9 +129,9 @@ Digest pwhash2(ByteView password, ByteView salt, PwParams p) {
             std::size_t j;
             if (i < n / 2) {                       // password-independent half
                 std::uint64_t x = (std::uint64_t{pass} << 40) ^ i;
-                j = static_cast<std::size_t>(detail::mix64(x) % span);
+                j = static_cast<std::size_t>(detail::mix64(x) % span); //-V609
             } else {                               // data-dependent half
-                j = static_cast<std::size_t>(prev[0] % span);
+                j = static_cast<std::size_t>(prev[0] % span); //-V609
             }
             State cur = prev;
             for (int l = 0; l < 8; ++l) cur[l] ^= b[j][l];

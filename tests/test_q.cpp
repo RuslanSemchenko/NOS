@@ -18,7 +18,7 @@ void test_nosnum() {
     const NosNum a{12345, 678}, b{0xDEADBEEFull, 42}; // a: 12345+678 odd => invertible
     CHECK(a.invertible());
     CHECK(a * a.inverse() == (NosNum{1, 0}));
-    CHECK(a * b == b * a);
+    CHECK(a * b == b * a); //-V584
     CHECK((a * b).norm() == a.norm() * b.norm());      // multiplicative norm
     CHECK(!(NosNum{2, 4}).invertible());
 }
