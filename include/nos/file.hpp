@@ -18,6 +18,6 @@ void encrypt_stream(std::istream& in, std::ostream& out, std::string_view passwo
 // Returns false on wrong password, tampering, truncation or malformed header.
 // On false, bytes already written to `out` must be discarded.
 bool decrypt_stream(std::istream& in, std::ostream& out, std::string_view password,
-                    std::uint32_t max_memory_kib = 1u << 20);
+                    std::uint32_t max_memory_kib = 1u << 18);
 
 }  // namespace nos

@@ -74,7 +74,7 @@ bool decrypt_stream(std::istream& in, std::ostream& out, std::string_view passwo
     opt.pw.passes = load32(h + 9);
     opt.chunk_size = load32(h + 13);
     if (opt.pw.memory_kib < 8 || opt.pw.memory_kib > max_memory_kib || opt.pw.passes < 1 ||
-        opt.pw.passes > 64 || opt.chunk_size < 1 || opt.chunk_size > kMaxChunk)
+        opt.pw.passes > 16 || opt.chunk_size < 1 || opt.chunk_size > kMaxChunk)
         return false;
     StreamNonce base{};
     std::memcpy(base.data(), h + 33, 8);

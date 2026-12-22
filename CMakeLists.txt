@@ -72,6 +72,11 @@ endif()
 
 if(NOS_BUILD_FUZZ)
   enable_testing()
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+    # Instrument the library too, otherwise libFuzzer sees no coverage inside nos.
+    target_compile_options(nos PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all)
+    target_link_options(nos PUBLIC -fsanitize=address,undefined)
+  endif()
   foreach(t fuzz_open fuzz_permutation fuzz_verify fuzz_parse fuzz_q fuzz_x)
     add_executable(${t} fuzz/${t}.cpp)
     target_link_libraries(${t} PRIVATE nos)

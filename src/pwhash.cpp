@@ -68,6 +68,7 @@ std::string pwhash_encode(std::string_view password, PwParams p) {
 }
 
 namespace {
+constexpr std::uint32_t kMaxVerifyPasses = 16;  // DoS guard for untrusted records
 bool parse_u32(std::string_view s, std::uint32_t& v) {
     if (s.empty()) return false;
     auto r = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -94,7 +95,7 @@ bool pwhash_verify_impl(std::string_view password, std::string_view enc,
     auto salt = from_hex(enc.substr(0, d2));
     auto want = from_hex(enc.substr(d2 + 1));
     if (!salt || !want || salt->size() < 8 || want->size() != kHashSize) return false;
-    if (p.memory_kib < 8 || p.memory_kib > max_memory_kib || p.passes < 1 || p.passes > 64) return false;
+    if (p.memory_kib < 8 || p.memory_kib > max_memory_kib || p.passes < 1 || p.passes > kMaxVerifyPasses) return false;
     return ct_equal(fn(as_bytes(password), *salt, p), *want);
 }
 }  // namespace

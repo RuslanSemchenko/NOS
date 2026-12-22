@@ -20,10 +20,10 @@ struct Fixture {
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* d, std::size_t n) {
     static const Fixture f;
     nos::Bytes sig = f.sig, msg = f.msg, pk = f.pk;
-    for (std::size_t i = 0; i + 3 <= n; i += 3) {                 // (target, position, xor-value)
+    for (std::size_t i = 0; i + 4 <= n; i += 4) {                 // (target, pos-hi, xor-value, pos-lo)
         const std::uint8_t v = d[i + 2];
         nos::Bytes& t = d[i] % 3 == 0 ? sig : d[i] % 3 == 1 ? msg : pk;
-        t[d[i + 1] % t.size()] ^= v;
+        t[(std::size_t(d[i + 1]) << 8 | d[i + 3]) % t.size()] ^= v;
     }
     const bool changed = sig != f.sig || msg != f.msg || pk != f.pk;   // real difference, not a flag
     const bool ok = nos::sig::verify(pk, msg, sig);

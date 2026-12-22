@@ -184,7 +184,7 @@ jobs:
           set -euo pipefail
           T=60
           if [ "${{ github.event_name }}" = "schedule" ]; then T=600; fi
-          for t in fuzz_open fuzz_permutation fuzz_verify fuzz_parse; do
+          for t in fuzz_open fuzz_permutation fuzz_verify fuzz_parse fuzz_q fuzz_x; do
             name=${t#fuzz_}
             mkdir -p "corpus/${name}"
             echo "==> ${t} (${T}s)"

@@ -18,7 +18,7 @@ Digest pwhash(ByteView password, ByteView salt, PwParams params = {});   // salt
 std::string pwhash_encode(std::string_view password, PwParams params = {});  // random salt
 // Parses "$nos1$m=..,t=..$salt$hash"; refuses memory above max_memory_kib (DoS guard).
 bool pwhash_verify(std::string_view password, std::string_view encoded,
-                   std::uint32_t max_memory_kib = 1u << 20);
+                   std::uint32_t max_memory_kib = 1u << 18);
 
 // NOS-PH v2 (hybrid, NOS-512Q based): in every pass the first half of the blocks uses
 // password-independent addressing, the second half data-dependent; the final digest
@@ -26,6 +26,6 @@ bool pwhash_verify(std::string_view password, std::string_view encoded,
 Digest pwhash2(ByteView password, ByteView salt, PwParams params = {});
 std::string pwhash2_encode(std::string_view password, PwParams params = {});
 bool pwhash2_verify(std::string_view password, std::string_view encoded,
-                    std::uint32_t max_memory_kib = 1u << 20);
+                    std::uint32_t max_memory_kib = 1u << 18);
 
 }  // namespace nos
