@@ -74,7 +74,7 @@ jobs:
         include:
           - { name: gcc-13 / ubuntu, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
           - { name: clang-18 / ubuntu, os: ubuntu-24.04, cc: clang-18, cxx: clang++-18 }
-          - { name: apple-clang / macos, os: macos-14, cc: "", cxx: "" }
+          - { name: apple-clang / macos, os: macos-15, cc: "", cxx: "" }
           - { name: msvc / windows, os: windows-2022, cc: "", cxx: "" }
     steps:
       - uses: actions/checkout@v4
