@@ -106,6 +106,49 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure --timeout 300
 
   # ---------------------------------------------------------------------------
+  # Side channels (ctgrind via Valgrind) + TestU01 SmallCrush + dudect
+  # ---------------------------------------------------------------------------
+  analysis:
+    name: valgrind-ctgrind / testu01
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Valgrind + TestU01 + Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build valgrind libtestu01-0-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=23 \
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DCMAKE_CXX_EXTENSIONS=OFF \
+            -DNOS_BUILD_TOOLS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test (incl. KAT)
+        run: ctest --test-dir build --output-on-failure --timeout 300
+
+      - name: ctgrind (secret-dependent branches / addresses)
+        run: valgrind -q --error-exitcode=1 ./build/nos_ctgrind
+
+      - name: dudect (timing)
+        run: ./build/nos_dudect 200000
+
+      - name: TestU01 SmallCrush
+        run: |
+          set -euo pipefail
+          for m in p pq xof; do
+            ./build/nos_testu01 small "$m" | tee "u01-$m.txt"
+            grep -q "All tests were passed" "u01-$m.txt"
+          done
+
+  # ---------------------------------------------------------------------------
   # ASan + UBSan (Clang 23)
   # ---------------------------------------------------------------------------
   sanitizers:
