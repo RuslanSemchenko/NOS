@@ -133,10 +133,7 @@ Tag aead_final(State& s, const Key& k) {
     permute(s);
     key_into_capacity(s, k);
     Tag t{};
-    for (std::size_t i = 0; i < kTagSize; ++i) {
-        if (i == kRate) permute(s);
-        t[i] = get_byte(s, i % kRate);
-    }
+    for (std::size_t i = 0; i < kTagSize; ++i) t[i] = get_byte(s, 32 + i);  // lanes 4..7 ^ key
     wipe(s.data(), sizeof s);
     return t;
 }

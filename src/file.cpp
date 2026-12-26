@@ -18,6 +18,8 @@ constexpr std::uint32_t kMaxChunk = 1u << 24;
 std::size_t read_block(std::istream& in, Bytes& buf, std::size_t n) {
     buf.resize(n);
     in.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(n));
+    // A read error must never look like end of file.
+    if (in.bad() || (in.fail() && !in.eof())) throw std::runtime_error("nos: read failed");
     buf.resize(static_cast<std::size_t>(in.gcount()));
     return buf.size();
 }
@@ -28,6 +30,8 @@ void encrypt_stream(std::istream& in, std::ostream& out, std::string_view passwo
                     const FileOptions& opt) {
     if (opt.chunk_size < 1 || opt.chunk_size > kMaxChunk)
         throw std::invalid_argument("nos: bad chunk size");
+    if (opt.pw.passes > kMaxStoredPasses)
+        throw std::invalid_argument("nos: passes above the decrypt limit");
     std::array<std::uint8_t, 16> salt{};
     StreamNonce base{};
     random_bytes(salt);
@@ -35,7 +39,7 @@ void encrypt_stream(std::istream& in, std::ostream& out, std::string_view passwo
 
     std::uint8_t h[kHeader];
     std::memcpy(h, kMagic, 4);
-    h[4] = 1;
+    h[4] = 2;
     store32(h + 5, opt.pw.memory_kib);
     store32(h + 9, opt.pw.passes);
     store32(h + 13, opt.chunk_size);
@@ -68,13 +72,13 @@ bool decrypt_stream(std::istream& in, std::ostream& out, std::string_view passwo
     std::uint8_t h[kHeader];
     in.read(reinterpret_cast<char*>(h), kHeader);
     if (in.gcount() != static_cast<std::streamsize>(kHeader)) return false;
-    if (std::memcmp(h, kMagic, 4) != 0 || h[4] != 1) return false;
+    if (std::memcmp(h, kMagic, 4) != 0 || h[4] != 2) return false;
     FileOptions opt;
     opt.pw.memory_kib = load32(h + 5);
     opt.pw.passes = load32(h + 9);
     opt.chunk_size = load32(h + 13);
     if (opt.pw.memory_kib < 8 || opt.pw.memory_kib > max_memory_kib || opt.pw.passes < 1 ||
-        opt.pw.passes > 16 || opt.chunk_size < 1 || opt.chunk_size > kMaxChunk)
+        opt.pw.passes > kMaxStoredPasses || opt.chunk_size < 1 || opt.chunk_size > kMaxChunk)
         return false;
     StreamNonce base{};
     std::memcpy(base.data(), h + 33, 8);

@@ -4,7 +4,10 @@
 #include <cstdio>
 #include <string>
 
+#include "nos/hash.hpp"
+#include "nos/nos.hpp"
 #include "nos/permutation.hpp"
+#include "nos/siv.hpp"
 #include "nos/q.hpp"
 
 namespace nos::kat {
@@ -47,6 +50,22 @@ inline std::string generate() {
     for (std::size_t len : {0u, 15u, 16u, 47u}) {
         const Bytes ct = q::seal(k, n, seq(7), seq(len));
         line("Q-AEAD(k,n,ad=seq7,pt=seq" + std::to_string(len) + ")", hex(ct.data(), ct.size()));
+    }
+    // Classic NOS-512 profile.
+    Nonce cn{};
+    for (std::size_t i = 0; i < cn.size(); ++i) cn[i] = std::uint8_t(0xA0 + i);
+    for (std::size_t len : {0u, 31u, 32u, 70u}) {
+        const std::string id = "(seq" + std::to_string(len) + ")";
+        const auto h = hash(seq(len));
+        line("HASH" + id, hex(h.data(), h.size()));
+        const Bytes xo = xof(seq(len), 40);
+        line("XOF" + id, hex(xo.data(), xo.size()));
+        const auto tg = mac(k, seq(len));
+        line("MAC" + id, hex(tg.data(), tg.size()));
+        const auto ct = seal(k, cn, seq(7), seq(len));
+        line("AEAD" + id, hex(ct.data(), ct.size()));
+        const auto sv = seal_siv(k, seq(7), seq(len));
+        line("SIV" + id, hex(sv.data(), sv.size()));
     }
     return o;
 }

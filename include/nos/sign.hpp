@@ -10,6 +10,7 @@
 
 namespace nos::sig {
 
+constexpr std::size_t kStateSize = 58;                           // v2: 42 bytes + 16B checksum
 constexpr std::size_t kPublicKeySize = 65;                       // height || root || pub_seed
 constexpr std::size_t signature_size(unsigned height) { return 4 + 32 + 67 * 32 + 32 * height; }
 
@@ -30,7 +31,7 @@ public:
     // (never reused) and std::runtime_error is thrown.
     Bytes sign_persisted(ByteView msg, const std::function<bool(ByteView state)>& persist);
     Bytes public_key() const;
-    Bytes export_state() const;             // 42 bytes; SECRET; persist BEFORE using a signature
+    Bytes export_state() const;             // kStateSize bytes; SECRET; persist BEFORE using a signature
     std::uint64_t remaining() const;
     unsigned height() const { return height_; }
 private:

@@ -43,13 +43,15 @@ Every step is a bijection, so NOS-P is a permutation of {0,1}^512.
 - `absorb_u64(v)` = absorb 8 bytes little-endian; `absorb_lv(m)` = `absorb_u64(|m|) || m`.
 - Hash (48 B) = domain `kDomHash`; XOF = `kDomXof`; MAC (32 B) = domain `kDomMac`,
   absorb `key || lv(msg) || key`. Domain byte values are in `include/nos/sponge.hpp`.
+- Classic NOS-512 sponge: rate 32 bytes (lanes 0–3); IV `s[7] = (0x4E4F5350 << 32) | domain` (capacity).
+- Classic AEAD: IV `0x534F4E2D4E4F5334`; tag = `(s[4] ^ k0) || (s[5] ^ k1)` after the final permutation.
 
 ## 6. AEAD v4 (NOS-512Q), key 32 B, nonce 24 B, tag 32 B
 1. `s = 0; s[0..2] = nonce; s[3] = (IVQ << 16) | 0xAE`; `s[4..7] ^= key`; permute; `s[4..7] ^= key`.
 2. Absorb AD in 16-byte blocks (XOR), pad, permute; `s[7] ^= 1`.
 3. Encrypt (overwrite duplex): `c = p ^ byte[pos]; byte[pos] = c`; permute every 16 bytes; pad, permute.
-4. Finalize: `s[7] ^= 2`; `s[4..7] ^= key`; permute; `s[4..7] ^= key`; tag = bytes 0..15,
-   permute, bytes 0..15. Output `ct || tag`. `seal_auto` prepends a random nonce.
+4. Finalize: `s[7] ^= 2`; `s[4..7] ^= key`; permute; `s[4..7] ^= key`; tag = lanes 4..7.
+   Output `ct || tag`. `seal_auto` prepends a random nonce.
 
 ## 7. Cryptanalysis status (`nos_analysis`, `nos_cryptanalysis`)
 Reduced-round distinguishers, N = 2^15 (reproduce: `nos_cryptanalysis 4 15 10`):

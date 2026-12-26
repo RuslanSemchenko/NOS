@@ -73,7 +73,7 @@ void test_aead() {
 void test_pwhash2() {
     const nos::PwParams p{64, 2};
     const auto enc = nos::pwhash2_encode("secret", p);
-    CHECK(enc.starts_with("$nos2$"));
+    CHECK(enc.starts_with("$nos2.1$"));
     CHECK(nos::pwhash2_verify("secret", enc));
     CHECK(!nos::pwhash2_verify("secreT", enc));
     CHECK(!nos::pwhash_verify("secret", enc));     // v1 parser rejects v2

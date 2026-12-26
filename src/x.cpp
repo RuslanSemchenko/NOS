@@ -108,10 +108,7 @@ struct Outer {
         s[7] ^= 2;
         key_in(s); p.permute(s); key_in(s);
         q::Tag t{};
-        for (std::size_t i = 0; i < q::kTagSize; ++i) {
-            if (i == kRate) p.permute(s);
-            t[i] = get_byte(s, i % kRate);
-        }
+        for (std::size_t i = 0; i < q::kTagSize; ++i) t[i] = get_byte(s, 32 + i);  // lanes 4..7 ^ key
         wipe(s.data(), sizeof s);
         return t;
     }

@@ -10,7 +10,7 @@ namespace {
 
 constexpr std::size_t kRate = 32;  // lanes 0..3 rate, 4..7 capacity
 // Protocol version packed into IV (bumped with AEAD/permutation hardening).
-constexpr std::uint64_t kIV = 0x534F4E2D4E4F5333ull;  // "SON-NOS3"
+constexpr std::uint64_t kIV = 0x534F4E2D4E4F5334ull;  // "SON-NOS4"
 
 std::uint8_t get_byte(const State& s, std::size_t j) {
     return static_cast<std::uint8_t>(s[j >> 3] >> (8 * (j & 7)));
@@ -83,11 +83,10 @@ std::array<std::uint8_t, kTagSize> finalize(State& s, const Key& k) {
         s[4 + i] ^= kl[i];
     }
     permute(s);
-    // Second key reinjection (Ascon-style): improves key-commitment.
-    for (int i = 0; i < 4; ++i) s[4 + i] ^= kl[i];
+    // Ascon-style: the tag is read from capacity lanes masked with the key.
     std::array<std::uint8_t, kTagSize> tag{};
-    store64(tag.data(), s[0]);
-    store64(tag.data() + 8, s[1]);
+    store64(tag.data(), s[4] ^ kl[0]);
+    store64(tag.data() + 8, s[5] ^ kl[1]);
     wipe(kl, sizeof kl);
     return tag;
 }

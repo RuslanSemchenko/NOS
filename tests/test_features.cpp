@@ -8,16 +8,16 @@
 #include "nos/nos_all.hpp"
 
 #ifndef KAT_HASH_EMPTY
-#define KAT_HASH_EMPTY "7873d5a5f58e4a206173526b528c1bf83d51667790b777bc1c30797db84b458a"
+#define KAT_HASH_EMPTY "ecbae670099b4be3b8289d4a8060107a018becc31c5b77eb55a74aa1dbcf97e8"
 #endif
 #ifndef KAT_HASH_ABC
-#define KAT_HASH_ABC "9e0e6dd361fc96304c126145d2c7238194edcfcc43d657cf224720303175d819"
+#define KAT_HASH_ABC "b702365ea79c70ef771c9e6a6d471d2d6a74028f238d2383c6f70dde2264149d"
 #endif
 #ifndef KAT_SIG_PK
-#define KAT_SIG_PK "028fda1bb0a9a25ed8531f68ca3d89197256dbfb2c4d7165c8d7f3b5775150147ef0ad94fa7d64c1c0d3b58013d73b575edd7008d2f7ecfd18c294bcbfb5c0556c"
+#define KAT_SIG_PK "0214316d3b0f93776e377a17662817caa2823c5cb304f111153f892bb6c267b47d2b33ce4fb9217d170b599b2bd5e3f5547ef358d5b91425f93d0e86659065843d"
 #endif
 #ifndef KAT_PW
-#define KAT_PW "15587633bb9a006fd009633c3a69d88e0bc94f0a411f5eddd2c5de7bb9b2f3d7"
+#define KAT_PW "d1b2b11c181c98feade3c1b1d311dbf6583637500469a80153cbb3e3bc2604ec"
 #endif
 
 static int g_fail = 0;
@@ -130,11 +130,11 @@ static void test_pwhash() {
     CHECK(h1 != pwhash(as_bytes("pw"), salt, {64, 3}));
     CHECK(h1 != pwhash(as_bytes("pw"), salt, {72, 2}));
     const auto enc = pwhash_encode("correct horse", p);
-    CHECK(enc.starts_with("$nos1$m=64,t=2$"));
+    CHECK(enc.starts_with("$nos1.1$m=64,t=2$"));
     CHECK(pwhash_verify("correct horse", enc));
     CHECK(!pwhash_verify("wrong", enc));
     CHECK(!pwhash_verify("correct horse", enc, 32));          // memory above caller's cap
-    for (std::string_view bad : {"", "$nos1$", "$nos1$m=64,t=2$ab$cd", "$nos1$m=x,t=2$00$00",
+    for (std::string_view bad : {"", "$nos1.1$", "$nos1.1$m=64,t=2$ab$cd", "$nos1.1$m=x,t=2$00$00",
                                  "$nos2$m=64,t=2$0011223344556677$00"})
         CHECK(!pwhash_verify("x", bad));
     auto tampered = enc; tampered.back() = tampered.back() == '0' ? '1' : '0';

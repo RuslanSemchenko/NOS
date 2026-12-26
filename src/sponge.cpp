@@ -10,7 +10,8 @@ inline void xor_byte(State& s, std::size_t j, std::uint8_t b) {
 }
 }  // namespace
 
-Sponge::Sponge(std::uint8_t domain) noexcept { s_[3] = (std::uint64_t{0x4E4F5350} << 32) | domain; }
+// The domain IV must sit in the capacity (lanes 4..7): rate lanes are attacker-controlled.
+Sponge::Sponge(std::uint8_t domain) noexcept { s_[7] = (std::uint64_t{0x4E4F5350} << 32) | domain; }
 
 void Sponge::absorb(ByteView in) {
     if (squeezing_) restart();

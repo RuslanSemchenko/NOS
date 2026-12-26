@@ -8,7 +8,7 @@
 #include "nos/nos.hpp"
 
 #ifndef KAT_EXPECTED
-#define KAT_EXPECTED "8652adaaa8da152a122091e8bca3a2652d50e6276f1e77f4cc90a2e66f5ea461101d4bc56d1a8b323b"
+#define KAT_EXPECTED "a3473cfef54466d340891cf7f146a1f213da9639e21cf2f32bc54557bf76da69c321ce65fc5b7751c4"
 #endif
 
 static int g_fail = 0;

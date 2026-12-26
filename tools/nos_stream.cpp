@@ -10,7 +10,15 @@
 #include "nos/permutation.hpp"
 #include "nos/q.hpp"
 
+#if defined(_WIN32)
+  #include <fcntl.h>
+  #include <io.h>
+#endif
+
 int main(int argc, char** argv) {
+#if defined(_WIN32)
+    (void)_setmode(_fileno(stdout), _O_BINARY);
+#endif
     const char* mode = argc > 1 ? argv[1] : "pq";
     const int rounds = argc > 2 ? std::atoi(argv[2]) : nos::kRounds;
     static std::uint8_t buf[1 << 16];

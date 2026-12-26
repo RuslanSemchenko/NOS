@@ -37,7 +37,8 @@ Digest pwhash(ByteView password, ByteView salt, PwParams p) {
                 j = static_cast<std::size_t>(prev[0] % n);
             }
             State cur = prev;
-            for (int l = 0; l < 8; ++l) cur[l] ^= b[j][l];
+            if (j != (i + n - 1) % n)          // j == previous block would cancel to zero
+                for (int l = 0; l < 8; ++l) cur[l] ^= b[j][l];
             cur[1] ^= pass;
             permute(cur);
             if (pass > 0) for (int l = 0; l < 8; ++l) cur[l] ^= b[i][l];
@@ -60,15 +61,16 @@ Digest pwhash(ByteView password, ByteView salt, PwParams p) {
 }
 
 std::string pwhash_encode(std::string_view password, PwParams p) {
+    if (p.passes > kMaxStoredPasses)
+        throw std::invalid_argument("nos::pwhash: passes above the verify limit");
     std::array<std::uint8_t, 16> salt{};
     random_bytes(salt);
     const Digest d = pwhash(as_bytes(password), salt, p);
-    return "$nos1$m=" + std::to_string(p.memory_kib) + ",t=" + std::to_string(p.passes) + "$" +
+    return "$nos1.1$m=" + std::to_string(p.memory_kib) + ",t=" + std::to_string(p.passes) + "$" +
            to_hex(salt) + "$" + to_hex(d);
 }
 
 namespace {
-constexpr std::uint32_t kMaxVerifyPasses = 16;  // DoS guard for untrusted records
 bool parse_u32(std::string_view s, std::uint32_t& v) {
     if (s.empty()) return false;
     auto r = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -95,13 +97,13 @@ bool pwhash_verify_impl(std::string_view password, std::string_view enc,
     auto salt = from_hex(enc.substr(0, d2));
     auto want = from_hex(enc.substr(d2 + 1));
     if (!salt || !want || salt->size() < 8 || want->size() != kHashSize) return false;
-    if (p.memory_kib < 8 || p.memory_kib > max_memory_kib || p.passes < 1 || p.passes > kMaxVerifyPasses) return false;
+    if (p.memory_kib < 8 || p.memory_kib > max_memory_kib || p.passes < 1 || p.passes > kMaxStoredPasses) return false;
     return ct_equal(fn(as_bytes(password), *salt, p), *want);
 }
 }  // namespace
 
 bool pwhash_verify(std::string_view password, std::string_view enc, std::uint32_t max_memory_kib) {
-    return pwhash_verify_impl(password, enc, max_memory_kib, "$nos1$m=", &pwhash);
+    return pwhash_verify_impl(password, enc, max_memory_kib, "$nos1.1$m=", &pwhash);
 }
 
 Digest pwhash2(ByteView password, ByteView salt, PwParams p) {
@@ -134,7 +136,8 @@ Digest pwhash2(ByteView password, ByteView salt, PwParams p) {
                 j = static_cast<std::size_t>(prev[0] % span); //-V609
             }
             State cur = prev;
-            for (int l = 0; l < 8; ++l) cur[l] ^= b[j][l];
+            if (j != (i + n - 1) % n)          // j == previous block would cancel to zero
+                for (int l = 0; l < 8; ++l) cur[l] ^= b[j][l];
             cur[1] ^= pass;
             q::permute(cur);
             if (pass > 0) for (int l = 0; l < 8; ++l) cur[l] ^= b[i][l];
@@ -157,15 +160,17 @@ Digest pwhash2(ByteView password, ByteView salt, PwParams p) {
 }
 
 std::string pwhash2_encode(std::string_view password, PwParams p) {
+    if (p.passes > kMaxStoredPasses)
+        throw std::invalid_argument("nos::pwhash: passes above the verify limit");
     std::array<std::uint8_t, 16> salt{};
     random_bytes(salt);
     const Digest d = pwhash2(as_bytes(password), salt, p);
-    return "$nos2$m=" + std::to_string(p.memory_kib) + ",t=" + std::to_string(p.passes) + "$" +
+    return "$nos2.1$m=" + std::to_string(p.memory_kib) + ",t=" + std::to_string(p.passes) + "$" +
            to_hex(salt) + "$" + to_hex(d);
 }
 
 bool pwhash2_verify(std::string_view password, std::string_view enc, std::uint32_t max_memory_kib) {
-    return pwhash_verify_impl(password, enc, max_memory_kib, "$nos2$m=", &pwhash2);
+    return pwhash_verify_impl(password, enc, max_memory_kib, "$nos2.1$m=", &pwhash2);
 }
 
 }  // namespace nos

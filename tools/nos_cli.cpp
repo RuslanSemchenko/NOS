@@ -8,24 +8,34 @@
 #include <sstream>
 
 #include "nos/nos_all.hpp"
+#include "nos_fs.hpp"
+
+#if defined(_WIN32)
+  #include <fcntl.h>
+  #include <io.h>
+#endif
 
 namespace fs = std::filesystem;
 using namespace nos;
 
 static Bytes read_file(const std::string& p) {
+    if (fs::is_directory(p)) throw std::runtime_error(p + " is a directory");
     std::ifstream f(p, std::ios::binary);
     if (!f) throw std::runtime_error("cannot read " + p);
-    return Bytes(std::istreambuf_iterator<char>(f), {});
+    Bytes b(std::istreambuf_iterator<char>(f), {});
+    if (f.bad()) throw std::runtime_error("read failed: " + p);
+    return b;
 }
 static void write_file(const std::string& p, ByteView d) {
     std::ofstream f(p, std::ios::binary | std::ios::trunc);
     f.write(reinterpret_cast<const char*>(d.data()), static_cast<std::streamsize>(d.size()));
     if (!f) throw std::runtime_error("cannot write " + p);
 }
-static void write_atomic(const std::string& p, ByteView d) {
-    write_file(p + ".tmp", d);
-    fs::rename(p + ".tmp", p);
-}
+// Removes a partial output (possibly plaintext) on every exit path.
+struct TempFile {
+    std::string path;
+    ~TempFile() { std::error_code ec; fs::remove(path, ec); }
+};
 static std::string password() {
     if (const char* e = std::getenv("NOS_PASSWORD")) return e;
     std::string s;
@@ -52,6 +62,9 @@ static int usage() {
 int main(int argc, char** argv) try {
     if (argc < 2) return usage();
     const std::string c = argv[1];
+#if defined(_WIN32)
+    (void)_setmode(_fileno(stdin), _O_BINARY);   // hash must see the exact bytes
+#endif
     if (c == "hash") {
         Bytes data;
         if (argc > 2) data = read_file(argv[2]);
@@ -61,7 +74,9 @@ int main(int argc, char** argv) try {
         Bytes b(std::stoul(argv[2])); random_bytes(b);
         std::puts(to_hex(b).c_str());
     } else if ((c == "enc" || c == "dec") && argc == 4) {
+        if (fs::is_directory(argv[2])) throw std::runtime_error("input is a directory");
         const std::string out = std::string(argv[3]) + ".tmp";
+        const TempFile cleanup{out};
         bool ok = true;
         {
             std::ifstream in(argv[2], std::ios::binary);
@@ -70,7 +85,7 @@ int main(int argc, char** argv) try {
             if (c == "enc") encrypt_stream(in, o, password());
             else ok = decrypt_stream(in, o, password());
         }
-        if (!ok) { fs::remove(out); std::fputs("decryption failed (wrong password or corrupted file)\n", stderr); return 1; }
+        if (!ok) { std::fputs("decryption failed (wrong password or corrupted file)\n", stderr); return 1; }
         fs::rename(out, argv[3]);
     } else if (c == "pwhash") {
         std::puts(pwhash_encode(password()).c_str());
@@ -98,14 +113,19 @@ int main(int argc, char** argv) try {
         if (!s) { std::fputs("cannot reconstruct (not enough or corrupted shares)\n", stderr); return 1; }
         std::puts(to_hex(*s).c_str());
     } else if (c == "sig-keygen" && argc >= 4) {
+        const tool::FileLock lock(argv[2]);
+        if (fs::exists(argv[2])) throw std::runtime_error("state file exists, refusing to overwrite");
         auto s = sig::Signer::generate(argc > 4 ? std::stoul(argv[4]) : 10);
-        write_atomic(argv[2], s.export_state());
+        tool::write_secret_durable(argv[2], s.export_state());
         write_file(argv[3], s.public_key());
     } else if (c == "sig-sign" && argc == 5) {
+        const tool::FileLock lock(argv[2]);            // held from load to persist
         auto s = sig::Signer::import_state(read_file(argv[2]));
         if (!s) { std::fputs("bad state file\n", stderr); return 1; }
-        const Bytes sg = s->sign(read_file(argv[3]));
-        write_atomic(argv[2], s->export_state());      // persist new index BEFORE releasing signature
+        const Bytes sg = s->sign_persisted(read_file(argv[3]), [&](ByteView st) {
+            tool::write_secret_durable(argv[2], st);
+            return true;
+        });
         write_file(argv[4], sg);
         std::fprintf(stderr, "%llu signatures left\n", static_cast<unsigned long long>(s->remaining()));
     } else if (c == "sig-verify" && argc == 5) {

@@ -114,16 +114,20 @@ Bytes Signer::public_key() const {
 std::uint64_t Signer::remaining() const { return (std::uint64_t{1} << height_) - idx_; }
 
 Bytes Signer::export_state() const {
-    Bytes st(42);
-    st[0] = 1;
+    Bytes st(kStateSize);
+    st[0] = 2;
     st[1] = static_cast<std::uint8_t>(height_);
     store64(st.data() + 2, idx_);
     std::copy(sk_seed_.begin(), sk_seed_.end(), st.begin() + 10);
+    const Digest sum = hash(ByteView(st.data(), 42));   // detects corruption, not tampering
+    std::copy_n(sum.begin(), 16, st.begin() + 42);
     return st;
 }
 
 std::optional<Signer> Signer::import_state(ByteView st) {
-    if (st.size() != 42 || st[0] != 1 || st[1] < 1 || st[1] > kMaxHeight) return std::nullopt;
+    if (st.size() != kStateSize || st[0] != 2 || st[1] < 1 || st[1] > kMaxHeight) return std::nullopt;
+    const Digest sum = hash(st.first(42));
+    if (!ct_equal(ByteView(sum.data(), 16), st.subspan(42))) return std::nullopt;
     const std::uint64_t idx = load64(st.data() + 2);
     if (idx > (std::uint64_t{1} << st[1])) return std::nullopt;
     Signer s = from_seed(st.subspan(10, 32), st[1]);

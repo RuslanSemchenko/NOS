@@ -49,10 +49,11 @@ Hard rules:
   1. XOR round constant  
   2. Nonlinear sequential layer (AND / OR-style mixing with rotates)  
   3. Odd multiply + xorshift-right (bijective diffusion)  
-  4. Linear σ: `x ⊕ rotl(x,p) ⊕ rotl(x,q)`  
-  5. Lane shuffle `i → 3i+1 (mod 8)`
+  4. Feistel mix of the two 4-lane halves  
+  5. Linear σ: `x ⊕ rotl(x,p) ⊕ rotl(x,q)`  
+  6. Lane shuffle `i → 3i+1 (mod 8)`
 
-Constants are derived from tagged seeds (`"NOS-RC01"`, `"NOS-MUL1"`) via a fixed
+Constants are derived from tagged seeds (`"NOS-RC02"`, `"NOS-MUL2"`) via a fixed
 `mix64` expander — no magic tables copied from other ciphers.
 
 ### Sponge
@@ -131,7 +132,7 @@ Digest t = mac(key, as_bytes("msg"));
 Bytes okm = kdf(key, "context/v1", 64);
 
 // Password hash string
-std::string enc = pwhash_encode("hunter2");          // $nos1$m=...,t=...$salt$hash
+std::string enc = pwhash_encode("hunter2");          // $nos1.1$m=...,t=...$salt$hash
 bool ok = pwhash_verify("hunter2", enc);
 
 wipe(key.data(), key.size());
@@ -220,7 +221,7 @@ echo -n 'hello' | ./build/nos hash
 ./build/nos rand 32
 
 ./build/nos pwhash
-./build/nos pwverify '$nos1$m=65536,t=3$....'
+./build/nos pwverify '$nos1.1$m=65536,t=3$....'
 
 printf '%s\n' "$(./build/nos rand 32)" | ./build/nos split 3 5 > shares.txt
 ./build/nos combine < shares.txt
@@ -242,13 +243,13 @@ and `nos enc` / `nos dec`.
 Conceptual layout:
 
 ```
-magic "NOSF" | version | params | salt | STREAM chunks (AEAD) …
+magic "NOSF" | version (2) | params | salt | STREAM chunks (AEAD) …
 ```
 
 - Key material from **NOS-PH** (password + salt + memory/passes).  
 - Payload encrypted with **STREAM** (reorder / truncation / extension detected).  
 - Default chunk size: 64 KiB (1 B … 16 MiB).  
-- Decrypt refuses encoded memory above `max_memory_kib` (DoS guard, default 1 GiB).
+- Decrypt refuses encoded memory above `max_memory_kib` (DoS guard, default 256 MiB).
 
 On decrypt failure, discard any bytes already written to the output stream.
 
@@ -263,7 +264,7 @@ On decrypt failure, discard any bytes already written to the output stream.
 
 - Pass 0: password-independent addressing (side-channel resistant).  
 - Later passes: data-dependent addressing (GPU/ASIC cost).  
-- Encoded form: `$nos1$m=<kib>,t=<passes>$<salt>$<hash>`.
+- Encoded form: `$nos1.1$m=<kib>,t=<passes>$<salt>$<hash>`.
 
 ---
 
@@ -340,7 +341,7 @@ ctest --test-dir build --output-on-failure
 | `fuzz_verify` | signature verify |
 | `fuzz_parse` | parsers / encodings / pwhash strings |
 
-Seed corpora live under `corpus/`. Weekly CI schedule runs longer fuzz jobs.
+Weekly CI schedule runs longer fuzz jobs.
 
 ---
 
@@ -353,7 +354,6 @@ tools/           nos CLI
 tests/           unit / statistical tests
 fuzz/            libFuzzer harnesses (+ standalone_main for non-Clang)
 bench/           microbenchmarks
-corpus/          fuzz seeds
 .github/workflows/ci.yml
 ```
 
@@ -406,7 +406,7 @@ lane pairs `(i, i+4)` are treated as NOS numbers and multiplied by fixed constan
 | AEAD v4 | 256-bit key, 192-bit nonce (random is safe), 256-bit tag |
 
 Also new:
-- `pwhash2` (`$nos2$`): in every pass, half of the addressing is password-independent; all blocks are folded into the final hash.
+- `pwhash2` (`$nos2.1$`): in every pass, half of the addressing is password-independent; all blocks are folded into the final hash.
 - `Signer::sign_persisted`: the state is saved before the signature is produced, so a crash can never reuse an index.
 - `nos_analysis [rounds] [samples]`: reduced-round avalanche/bias analysis of NOS-P and NOS-PQ.
 
@@ -447,3 +447,12 @@ NOS has independent analysis and a clear security track record.
 Key size note: every NOS primitive has a 512-bit state, so security is capped by the capacity
 (384 bits for NOS-512Q). A 4096-bit key is fully used but does **not** give 4096-bit security;
 256-bit keys already give ~2^128 against quantum (Grover) search.
+
+## Breaking changes (format revision)
+
+Domain IVs moved into the sponge capacity and AEAD tags were redefined, so hashes, MACs,
+KDF output, ciphertexts, signature keys and password hashes differ from the previous revision.
+NOSF files (v1), `$nos1$` / `$nos2$` strings and signer state v1 are rejected.
+Decrypt old data with the old build first, then encrypt it again with this one.
+Stored passes are limited to 16. A restored backup of a signer state still reuses one-time keys:
+never restore it.

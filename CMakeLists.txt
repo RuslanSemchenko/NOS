@@ -82,7 +82,7 @@ endif()
 
 if(NOS_BUILD_TESTS)
   enable_testing()
-  foreach(t test_nos test_features test_q test_x)
+  foreach(t test_nos test_features test_q test_x test_regress)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE nos)
     add_test(NAME ${t} COMMAND ${t})
