@@ -1,3 +1,4 @@
+#include <algorithm>
 // Tests for NOS numbers, NOS-512Q (hash/MAC/AEAD v4), pwhash v2, crash-safe signing.
 #include <cstdio>
 #include <cstdlib>

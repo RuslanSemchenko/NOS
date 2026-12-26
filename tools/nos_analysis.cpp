@@ -5,6 +5,7 @@
 //    -- a large value is a usable differential distinguisher at r rounds.
 // The smallest r where bias drops to noise level is the "full diffusion" round;
 // security margin = 24 / that r. Not a proof, but a reproducible baseline.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
